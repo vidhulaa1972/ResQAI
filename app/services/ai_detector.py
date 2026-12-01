@@ -47,11 +47,25 @@ class AIDetectionPipeline:
         }
 
     @classmethod
-    def get_system_readiness(cls) -> dict[str, Any]:
+    def _resolve_weights_dir(cls, weights_dir: Path | None = None) -> Path:
+        if weights_dir is not None:
+            return Path(weights_dir)
+        try:
+            from flask import current_app, has_app_context
+
+            if has_app_context():
+                return Path(current_app.config["WEIGHTS_DIR"])
+        except Exception:
+            pass
+        return Config.WEIGHTS_DIR
+
+    @classmethod
+    def get_system_readiness(cls, weights_dir: Path | None = None) -> dict[str, Any]:
         """Return honest configuration status for both drone and satellite models."""
+        resolved_dir = cls._resolve_weights_dir(weights_dir)
         deps = cls.check_dependencies()
-        drone_cfg = Config.DRONE_MODEL_CONFIG
-        sat_cfg = Config.SATELLITE_MODEL_CONFIG
+        drone_cfg = Config.get_model_config("drone", weights_dir=resolved_dir)
+        sat_cfg = Config.get_model_config("satellite", weights_dir=resolved_dir)
 
         return {
             "phase": "Phase 1 Active (Phase 2 AI Model Weights Pending)",
@@ -59,6 +73,7 @@ class AIDetectionPipeline:
             and deps["ultralytics"]
             and drone_cfg.is_configured()
             and sat_cfg.is_configured(),
+            "weights_dir": str(resolved_dir),
             "dependencies": deps,
             "models": {
                 "drone": drone_cfg.to_dict(),
@@ -67,13 +82,19 @@ class AIDetectionPipeline:
         }
 
     @classmethod
-    def analyze(cls, image_path: Path, source_type: str) -> DetectionResult:
+    def analyze(
+        cls,
+        image_path: Path,
+        source_type: str,
+        weights_dir: Path | None = None,
+    ) -> DetectionResult:
         """Prepare or run road blockage detection for a validated image.
 
         In Phase 1 (before trained drone/satellite weights are provided), this
         cleanly reports `configured=False` without fabricating detections.
         """
-        model_cfg: ModelConfig = Config.get_model_config(source_type)
+        resolved_dir = cls._resolve_weights_dir(weights_dir)
+        model_cfg: ModelConfig = Config.get_model_config(source_type, weights_dir=resolved_dir)
         deps = cls.check_dependencies()
 
         missing_parts: list[str] = []

@@ -10,27 +10,43 @@ import importlib.util
 from pathlib import Path
 from typing import Any
 
-from app.config import BASE_DIR
+from app.config import BASE_DIR, Config
 
 
 EMBEDDING_MODEL_NAME = "open-source-clip-vit-b32 (local)"
-EMBEDDING_WEIGHTS_PATH = BASE_DIR / "models_weights" / "image_embedding_model.onnx"
+EMBEDDING_WEIGHTS_FILENAME = "image_embedding_model.onnx"
+
+
+def _resolve_embedding_weights_path(weights_dir: Path | None = None) -> Path:
+    if weights_dir is not None:
+        return Path(weights_dir) / EMBEDDING_WEIGHTS_FILENAME
+    try:
+        from flask import current_app, has_app_context
+
+        if has_app_context():
+            return Path(current_app.config["WEIGHTS_DIR"]) / EMBEDDING_WEIGHTS_FILENAME
+    except Exception:
+        pass
+    return Config.WEIGHTS_DIR / EMBEDDING_WEIGHTS_FILENAME
 
 
 class ImageEmbeddingService:
     """Interface for locally hosted visual similarity embeddings."""
 
     @staticmethod
-    def get_status() -> dict[str, Any]:
-        weights_available = (
-            EMBEDDING_WEIGHTS_PATH.is_file() and EMBEDDING_WEIGHTS_PATH.stat().st_size > 0
-        )
+    def get_status(weights_dir: Path | None = None) -> dict[str, Any]:
+        weights_path = _resolve_embedding_weights_path(weights_dir)
+        weights_available = weights_path.is_file() and weights_path.stat().st_size > 0
         onnx_available = importlib.util.find_spec("onnxruntime") is not None
         torch_available = importlib.util.find_spec("torch") is not None
+        try:
+            weights_display = str(weights_path.relative_to(BASE_DIR))
+        except ValueError:
+            weights_display = str(weights_path)
         return {
             "configured": weights_available and (onnx_available or torch_available),
             "model_name": EMBEDDING_MODEL_NAME,
-            "weights_path": str(EMBEDDING_WEIGHTS_PATH.relative_to(BASE_DIR)),
+            "weights_path": weights_display,
             "weights_available": weights_available,
             "runtime_available": onnx_available or torch_available,
             "status": "ready" if (weights_available and (onnx_available or torch_available)) else "not_configured",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ from app.models.database import (
     create_upload_record,
     delete_upload_record,
     get_dashboard_stats,
+    get_db_connection,
     get_satellite_product_by_id,
     get_upload_by_id,
     list_georeferenced_uploads,
@@ -39,7 +41,8 @@ api_bp = Blueprint("api", __name__)
 
 def _serialize_upload(record: dict[str, Any]) -> dict[str, Any]:
     """Attach convenience URLs and Phase 2 model config status to an upload record."""
-    model_cfg = Config.get_model_config(record["source_type"])
+    weights_dir = Path(current_app.config["WEIGHTS_DIR"])
+    model_cfg = Config.get_model_config(record["source_type"], weights_dir=weights_dir)
     return {
         **record,
         "preview_url": f"/api/uploads/{record['id']}/preview",
@@ -54,12 +57,88 @@ def health():
     return jsonify({"status": "ok", "service": "ResQAI"})
 
 
+@api_bp.get("/connection-status")
+def connection_status():
+    """Report backend, database, storage, proxy-auth, and optional STAC connectivity."""
+    db_path = Path(current_app.config["DATABASE_PATH"])
+    upload_root = Path(current_app.config["UPLOAD_ROOT"])
+    weights_dir = Path(current_app.config["WEIGHTS_DIR"])
+
+    db_ok = False
+    db_error = None
+    try:
+        conn = get_db_connection(db_path)
+        try:
+            conn.execute("SELECT 1").fetchone()
+            db_ok = True
+        finally:
+            conn.close()
+    except Exception as exc:
+        db_error = str(exc)
+
+    proxy_enabled = bool(str(current_app.config.get("PROXY_SECRET") or "").strip())
+    stac_status = {
+        "endpoint": Config.COPERNICUS_STAC_URL,
+        "collection": Config.COPERNICUS_COLLECTION,
+        "checked": False,
+        "connected": None,
+        "message": "Not probed (pass ?check_stac=1 to verify live STAC reachability).",
+    }
+    if request.args.get("check_stac") == "1":
+        stac_status["checked"] = True
+        try:
+            CopernicusSatelliteService._request_json(
+                f"{Config.COPERNICUS_STAC_URL}/collections/{Config.COPERNICUS_COLLECTION}"
+            )
+            stac_status["connected"] = True
+            stac_status["message"] = "Connected to Copernicus Data Space STAC API."
+        except SatelliteServiceError as exc:
+            stac_status["connected"] = False
+            stac_status["message"] = exc.message
+
+    return jsonify(
+        {
+            "status": "ok" if db_ok else "degraded",
+            "service": "ResQAI",
+            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "database": {
+                "connected": db_ok,
+                "path": str(db_path),
+                "error": db_error,
+            },
+            "storage": {
+                "upload_root": str(upload_root),
+                "upload_root_ready": upload_root.is_dir(),
+                "weights_dir": str(weights_dir),
+                "weights_dir_ready": weights_dir.is_dir(),
+            },
+            "proxy_auth": {
+                "enabled": proxy_enabled,
+                "header": str(current_app.config.get("PROXY_SECRET_HEADER") or "X-ResQAI-Proxy-Secret"),
+            },
+            "copernicus_stac": stac_status,
+        }
+    )
+
+
 @api_bp.get("/system/status")
 def system_status():
     """Return Phase 1-5 readiness, model config status, and validation limits."""
-    readiness = AIDetectionPipeline.get_system_readiness()
+    weights_dir = Path(current_app.config["WEIGHTS_DIR"])
+    readiness = AIDetectionPipeline.get_system_readiness(weights_dir=weights_dir)
     readiness["routing"] = EmergencyRoutePlanner.get_readiness()
-    readiness["embedding"] = ImageEmbeddingService.get_status()
+    readiness["embedding"] = ImageEmbeddingService.get_status(weights_dir=weights_dir)
+    today = datetime.now(timezone.utc).date()
+    readiness["satellite_defaults"] = {
+        "pilot_location": Config.SATELLITE_PILOT_LOCATION,
+        "collection": Config.COPERNICUS_COLLECTION,
+        "stac_host": Config.COPERNICUS_STAC_URL,
+        "bbox": list(Config.SATELLITE_DEFAULT_BBOX),
+        "start_date": (today - timedelta(days=30)).isoformat(),
+        "end_date": today.isoformat(),
+        "max_cloud_cover": int(Config.SATELLITE_DEFAULT_CLOUD_COVER),
+        "limit": Config.SATELLITE_DEFAULT_LIMIT,
+    }
     readiness["limits"] = {
         "max_file_size_bytes": current_app.config["MAX_IMAGE_SIZE_BYTES"],
         "max_file_size_mb": current_app.config["MAX_IMAGE_SIZE_BYTES"] // (1024 * 1024),

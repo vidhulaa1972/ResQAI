@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hmac
+import re
 from pathlib import Path
 from typing import Type
 
@@ -12,6 +14,22 @@ from app.models.database import init_db
 from app.routes.api import api_bp
 from app.routes.main import main_bp
 from app.services.storage import ensure_storage_dirs
+
+
+_NETLIFY_ORIGIN_RE = re.compile(r"^https://[a-z0-9-]+(?:--[a-z0-9-]+)?\.netlify\.app$", re.IGNORECASE)
+
+
+def _is_allowed_origin(origin: str, app: Flask) -> bool:
+    if not origin:
+        return False
+    raw = str(app.config.get("ALLOWED_ORIGINS") or "")
+    configured = {o.strip().rstrip("/") for o in raw.split(",") if o.strip()}
+    norm = origin.rstrip("/")
+    if "*" in configured or norm in configured:
+        return True
+    if app.config.get("ALLOW_NETLIFY_PREVIEWS", True) and _NETLIFY_ORIGIN_RE.match(norm):
+        return True
+    return False
 
 
 def create_app(config_class: Type[Config] = Config, overrides: dict | None = None) -> Flask:
@@ -38,11 +56,56 @@ def create_app(config_class: Type[Config] = Config, overrides: dict | None = Non
     weights_dir.mkdir(parents=True, exist_ok=True)
     init_db(db_path)
 
+    _register_security_hooks(app)
     app.register_blueprint(main_bp)
     app.register_blueprint(api_bp, url_prefix="/api")
 
     _register_error_handlers(app)
     return app
+
+
+def _register_security_hooks(app: Flask) -> None:
+    """Enforce optional proxy-secret authentication and Netlify CORS headers."""
+
+    @app.before_request
+    def verify_proxy_secret():
+        if request.method == "OPTIONS":
+            return None
+        if not request.path.startswith("/api/"):
+            return None
+        # Platform liveness probes call /api/health without custom proxy headers
+        if request.path == "/api/health":
+            return None
+
+        expected_secret = str(app.config.get("PROXY_SECRET") or "").strip()
+        if not expected_secret:
+            return None
+
+        header_name = str(app.config.get("PROXY_SECRET_HEADER") or "X-ResQAI-Proxy-Secret")
+        provided = request.headers.get(header_name, "")
+        if not provided or not hmac.compare_digest(provided, expected_secret):
+            return (
+                jsonify(
+                    {
+                        "error": "Unauthorized API request: invalid or missing proxy secret.",
+                        "code": "UNAUTHORIZED_PROXY",
+                    }
+                ),
+                401,
+            )
+        return None
+
+    @app.after_request
+    def apply_cors_headers(response):
+        origin = request.headers.get("Origin", "")
+        if _is_allowed_origin(origin, app):
+            response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Vary"] = "Origin"
+            response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
+            response.headers["Access-Control-Allow-Headers"] = (
+                "Content-Type, Accept, X-ResQAI-Proxy-Secret"
+            )
+        return response
 
 
 def _register_error_handlers(app: Flask) -> None:

@@ -28,10 +28,14 @@ class ModelConfig:
         return self.weights_path.is_file() and self.weights_path.stat().st_size > 0
 
     def to_dict(self) -> dict:
+        try:
+            weights_display = str(self.weights_path.relative_to(BASE_DIR))
+        except ValueError:
+            weights_display = str(self.weights_path)
         return {
             "source_type": self.source_type,
             "display_name": self.display_name,
-            "weights_path": str(self.weights_path.relative_to(BASE_DIR)),
+            "weights_path": weights_display,
             "weights_available": self.is_configured(),
             "architecture": self.architecture,
             "target_classes": list(self.target_classes),
@@ -41,19 +45,30 @@ class ModelConfig:
         }
 
 
+def _resolve_storage_dir(env_key: str, default_subpath: str) -> Path:
+    """Resolve storage path from explicit env var, RESQAI_DATA_DIR, or repo default."""
+    explicit = os.environ.get(env_key)
+    if explicit:
+        return Path(explicit)
+    data_dir = os.environ.get("RESQAI_DATA_DIR")
+    if data_dir:
+        return Path(data_dir) / default_subpath
+    return BASE_DIR / default_subpath
+
+
 class Config:
     """Base Flask & application configuration."""
 
     SECRET_KEY = os.environ.get("RESQAI_SECRET_KEY", "resqai-dev-secret-change-in-prod")
-    DATABASE_PATH = Path(
-        os.environ.get("RESQAI_DB_PATH", str(BASE_DIR / "instance" / "resqai.db"))
-    )
-    UPLOAD_ROOT = Path(
-        os.environ.get("RESQAI_UPLOAD_ROOT", str(BASE_DIR / "uploads"))
-    )
-    WEIGHTS_DIR = Path(
-        os.environ.get("RESQAI_WEIGHTS_DIR", str(BASE_DIR / "models_weights"))
-    )
+    PROXY_SECRET = os.environ.get("RESQAI_PROXY_SECRET", "")
+    PROXY_SECRET_HEADER = os.environ.get("RESQAI_PROXY_SECRET_HEADER", "X-ResQAI-Proxy-Secret")
+    ALLOWED_ORIGINS = os.environ.get("RESQAI_ALLOWED_ORIGINS", "")
+    ALLOW_NETLIFY_PREVIEWS = os.environ.get("RESQAI_ALLOW_NETLIFY_PREVIEWS", "1") == "1"
+
+    DATA_DIR = Path(os.environ.get("RESQAI_DATA_DIR", str(BASE_DIR)))
+    DATABASE_PATH = _resolve_storage_dir("RESQAI_DB_PATH", "instance/resqai.db")
+    UPLOAD_ROOT = _resolve_storage_dir("RESQAI_UPLOAD_ROOT", "uploads")
+    WEIGHTS_DIR = _resolve_storage_dir("RESQAI_WEIGHTS_DIR", "models_weights")
 
     # Validation limits
     MAX_CONTENT_LENGTH = 25 * 1024 * 1024  # 25 MB hard Flask request limit
@@ -131,12 +146,27 @@ class Config:
     )
 
     @classmethod
-    def get_model_config(cls, source_type: str) -> ModelConfig:
+    def get_model_config(cls, source_type: str, weights_dir: Path | None = None) -> ModelConfig:
+        base_cfg: ModelConfig
         if source_type == "drone":
-            return cls.DRONE_MODEL_CONFIG
-        if source_type == "satellite":
-            return cls.SATELLITE_MODEL_CONFIG
-        raise ValueError(f"Unsupported imagery source: {source_type}")
+            base_cfg = cls.DRONE_MODEL_CONFIG
+        elif source_type == "satellite":
+            base_cfg = cls.SATELLITE_MODEL_CONFIG
+        else:
+            raise ValueError(f"Unsupported imagery source: {source_type}")
+
+        if weights_dir is None:
+            return base_cfg
+        return ModelConfig(
+            source_type=base_cfg.source_type,
+            display_name=base_cfg.display_name,
+            weights_path=Path(weights_dir) / base_cfg.weights_path.name,
+            architecture=base_cfg.architecture,
+            target_classes=base_cfg.target_classes,
+            input_size=base_cfg.input_size,
+            confidence_threshold=base_cfg.confidence_threshold,
+            notes=base_cfg.notes,
+        )
 
 
 class TestConfig(Config):

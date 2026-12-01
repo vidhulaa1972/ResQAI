@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResQAI — Disaster Intelligence &amp; Emergency Response Platform</title>
+  <link rel="icon" type="image/svg+xml" href="/static/img/resqai-mark.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <!-- Subtle National Tricolor Top Accent Strip -->
+  <div class="tricolor-strip" aria-hidden="true">
+    <span class="strip-saffron"></span>
+    <span class="strip-white"></span>
+    <span class="strip-green"></span>
+  </div>
+
+  <!-- Government-Portal-Style White Header -->
+  <header class="portal-header">
+    <div class="container header-inner">
+      <a href="#dashboard" class="brand">
+        <img src="/static/img/resqai-mark.svg" alt="ResQAI emblem" class="brand-logo" />
+        <div class="brand-text">
+          <span class="brand-title">RESQAI</span>
+          <span class="brand-subtitle">Disaster Intelligence &amp; Emergency Response</span>
+        </div>
+      </a>
+
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+
+      <nav class="main-nav" id="mainNav" aria-label="Primary navigation">
+        <a href="#dashboard">Dashboard</a>
+        <a href="#ingestion">Imagery Ingestion</a>
+        <a href="#satellite-explorer">Satellite Explorer</a>
+        <a href="#ai-assessment">AI Assessment</a>
+        <a href="#comparison-history">Comparison &amp; History</a>
+        <a href="#disaster-map">Disaster Map</a>
+        <a href="#route-planning">Route Planning</a>
+        <a href="#system-status">System Status</a>
+      </nav>
+
+      <div class="header-indicators">
+        <span class="header-pill pill-gnss" id="headerGnssBadge" title="GNSS / NavIC verification status">
+          <span class="ind-dot ind-amber"></span>
+          <span>GNSS / NavIC: Unverified</span>
+        </span>
+        <span class="header-pill pill-system" id="headerSystemBadge">
+          <span class="ind-dot ind-green"></span>
+          <span>Phase 1 Active</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 3. NATIONAL-LEVEL DASHBOARD -->
+    <section class="section section-white hero-section" id="dashboard">
+      <div class="container">
+        <div class="hero-header-bar">
+          <div class="hero-title-block">
+            <div class="portal-tag-row">
+              <span class="portal-tag">PROPOSED NATIONAL DISASTER GEOSPATIAL INTERFACE</span>
+              <span class="portal-tag-muted">Corridor &amp; Post-Disaster Operations</span>
+            </div>
+            <h1>ResQAI</h1>
+            <p class="hero-lead-title">AI-Powered Disaster Assessment &amp; Corridor Intelligence</p>
+            <p class="hero-subtitle">
+              An integrated geospatial intelligence platform for post-disaster imagery assessment, road obstruction identification and emergency response coordination.
+            </p>
+          </div>
+          <div class="hero-quick-actions">
+            <a href="#ingestion" class="btn btn-primary">Submit Field Imagery</a>
+            <a href="#disaster-map" class="btn btn-outline">Open GIS Map</a>
+          </div>
+        </div>
+
+        <!-- Six Professional KPI Cards (100% live SQLite values) -->
+        <div class="kpi-grid-6" aria-label="Operational summary statistics">
+          <article class="kpi-card">
+            <span class="kpi-label">Total Images Received</span>
+            <strong class="kpi-value" data-stat="total_uploads">0</strong>
+            <span class="kpi-meta">Validated in repository</span>
+          </article>
+          <article class="kpi-card kpi-navy">
+            <span class="kpi-label">Drone Imagery</span>
+            <strong class="kpi-value" data-stat="drone_uploads">0</strong>
+            <span class="kpi-meta">UAV close-range feeds</span>
+          </article>
+          <article class="kpi-card kpi-green">
+            <span class="kpi-label">Satellite Imagery</span>
+            <strong class="kpi-value" data-stat="satellite_uploads">0</strong>
+            <span class="kpi-meta">Overhead corridor tiles</span>
+          </article>
+          <article class="kpi-card kpi-saffron">
+            <span class="kpi-label">Georeferenced Images</span>
+            <strong class="kpi-value" data-stat="georeferenced_uploads">0</strong>
+            <span class="kpi-meta">EXIF GPS or operator-pinned</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">Roads Assessed</span>
+            <strong class="kpi-value" data-stat="roads_assessed">0</strong>
+            <span class="kpi-meta">Classified corridors</span>
+          </article>
+          <article class="kpi-card kpi-red">
+            <span class="kpi-label">Verified Road Blockages</span>
+            <strong class="kpi-value" data-stat="verified_blockages">0</strong>
+            <span class="kpi-meta">Confirmed blocked routes</span>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Notification Banner -->
+    <div class="container">
+      <div id="alertBanner" class="alert-banner hidden" role="status" aria-live="polite">
+        <div class="alert-body">
+          <strong id="alertTitle">Notice</strong>
+          <span id="alertMessage"></span>
+        </div>
+        <button type="button" class="alert-close" id="alertClose" aria-label="Dismiss notification">&times;</button>
+      </div>
+    </div>
+
+    <!-- 4. OPERATIONAL STATUS -->
+    <section class="section section-grey" id="operational-status">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <span class="section-code">OPERATIONAL ROAD-CONDITION SUMMARY</span>
+            <h2>Corridor Accessibility &amp; Verification Overview</h2>
+          </div>
+          <span class="section-meta-note">Live figures aggregated from SQLite assessment records</span>
+        </div>
+
+        <div class="ops-grid">
+          <!-- Status Counts + Compact Enterprise Charts -->
+          <div class="panel">
+            <h3 class="panel-heading">Road Condition Distribution</h3>
+            <div class="status-card-grid">
+              <div class="status-metric metric-green">
+                <span class="status-badge-solid bg-green">PASSABLE</span>
+                <strong data-status-count="PASSABLE">0</strong>
+              </div>
+              <div class="status-metric metric-amber">
+                <span class="status-badge-solid bg-amber">PARTIALLY BLOCKED</span>
+                <strong data-status-count="PARTIALLY BLOCKED">0</strong>
+              </div>
+              <div class="status-metric metric-red">
+                <span class="status-badge-solid bg-red">BLOCKED</span>
+                <strong data-status-count="BLOCKED">0</strong>
+              </div>
+              <div class="status-metric metric-blue">
+                <span class="status-badge-solid bg-blue">NEEDS VERIFICATION</span>
+                <strong data-status-count="NEEDS VERIFICATION">0</strong>
+              </div>
+            </div>
+
+            <!-- Compact Enterprise Bar Chart -->
+            <div class="chart-block">
+              <div class="chart-header">
+                <span>Proportional Road Condition Breakdown</span>
+                <span class="mono-text" id="chartTotalLabel">0 records</span>
+              </div>
+              <div class="stacked-bar" id="statusStackedBar" aria-label="Road condition distribution bar">
+                <div class="bar-seg seg-green" id="barPassable" style="width: 0%"></div>
+                <div class="bar-seg seg-amber" id="barPartial" style="width: 0%"></div>
+                <div class="bar-seg seg-red" id="barBlocked" style="width: 0%"></div>
+                <div class="bar-seg seg-blue" id="barVerify" style="width: 0%"></div>
+              </div>
+              <div class="chart-sub-bars">
+                <div class="sub-bar-row">
+                  <span>Drone vs Satellite Share</span>
+                  <div class="dual-bar">
+                    <div class="dual-drone" id="barDroneShare" style="width: 0%"></div>
+                    <div class="dual-sat" id="barSatShare" style="width: 0%"></div>
+                  </div>
+                  <span class="mono-text" id="sourceShareText">0 Drone / 0 Sat</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Professional Road Status Table -->
+          <div class="panel">
+            <div class="panel-head-row">
+              <h3 class="panel-heading">Road Condition Register</h3>
+              <span class="mono-text">Updated from backend</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Title / File</th>
+                    <th>Source</th>
+                    <th>Disaster Type</th>
+                    <th>Road Condition</th>
+                    <th>Verification</th>
+                  </tr>
+                </thead>
+                <tbody id="operationalTableBody">
+                  <tr>
+                    <td colspan="5" class="table-empty">No corridor imagery records available yet.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. IMAGE INGESTION -->
+    <section class="section section-white" id="ingestion">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <span class="section-code">PHASE 1 &bull; IMAGERY SUBMISSION</span>
+            <h2>Post-Disaster Imagery Ingestion</h2>
+          </div>
+          <span class="section-meta-note" id="ingestLimitNote">Accepted formats: JPG, JPEG, PNG, WEBP, TIFF &bull; Max <span id="maxUploadMbVal">25</span> MB</span>
+        </div>
+
+        <form id="uploadForm" class="panel form-panel" novalidate>
+          <div class="ingest-form-grid">
+            <!-- Left Column: Source, Title, Disaster Type, Upload -->
+            <div class="form-col">
+              <div class="form-group">
+                <label>Imagery Source <span class="req">*</span></label>
+                <div class="source-radio-group" role="radiogroup" aria-label="Imagery Source">
+                  <label class="source-radio active" data-source-card="drone">
+                    <input type="radio" name="source_type" value="drone" checked />
+                    <strong>Drone (UAV)</strong>
+                    <span>Close-range oblique or nadir capture</span>
+                  </label>
+                  <label class="source-radio" data-source-card="satellite">
+                    <input type="radio" name="source_type" value="satellite" />
+                    <strong>Satellite</strong>
+                    <span>Overhead wide-area orthophoto tile</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="imageTitleInput">Image Title</label>
+                  <input type="text" id="imageTitleInput" name="image_title" maxlength="140" placeholder="e.g., NH-44 Km 18 Bridge Approach" />
+                </div>
+                <div class="form-group">
+                  <label for="disasterTypeInput">Disaster Type</label>
+                  <select id="disasterTypeInput" name="disaster_type">
+                    <option value="">Select disaster type...</option>
+                    <option value="Flood / Inundation">Flood / Inundation</option>
+                    <option value="Landslide / Debris Flow">Landslide / Debris Flow</option>
+                    <option value="Cyclone / Windfall">Cyclone / Windfall</option>
+                    <option value="Earthquake / Structural">Earthquake / Structural</option>
+                    <option value="Road Washout / Collapse">Road Washout / Collapse</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Image File Upload <span class="req">*</span></label>
+                <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload disaster image">
+                  <input
+                    type="file"
+                    id="imageInput"
+                    name="image"
+                    accept=".jpg,.jpeg,.png,.webp,.tif,.tiff,image/jpeg,image/png,image/webp,image/tiff"
+                    hidden
+                  />
+                  <div class="dropzone-empty" id="dropzoneEmpty">
+                    <p class="dropzone-title">Drag and drop image file here, or <span class="text-link">browse from device</span></p>
+                    <p class="dropzone-hint">Server validates actual image encoding via Pillow, dimensions (&ge; 64&times;64 px), and embedded EXIF GPS.</p>
+                  </div>
+                  <div class="dropzone-selected hidden" id="dropzoneSelected">
+                    <img id="localPreviewImg" alt="Selected upload preview" />
+                    <div class="selected-meta">
+                      <strong id="selectedFileName">file.jpg</strong>
+                      <span id="selectedFileMeta">0 KB</span>
+                      <button type="button" class="btn-text-link" id="clearFileBtn">Remove / choose another file</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Coordinates, Date/Time, Description, Progress & Submit -->
+            <div class="form-col">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="latitudeInput">Latitude (if available)</label>
+                  <input type="number" step="any" min="-90" max="90" id="latitudeInput" name="latitude" placeholder="e.g., 28.6139" />
+                </div>
+                <div class="form-group">
+                  <label for="longitudeInput">Longitude (if available)</label>
+                  <input type="number" step="any" min="-180" max="180" id="longitudeInput" name="longitude" placeholder="e.g., 77.2090" />
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="locationLabel">Corridor / Location Name</label>
+                  <input type="text" id="locationLabel" name="location_label" maxlength="120" placeholder="District, Highway, or Sector" />
+                </div>
+                <div class="form-group">
+                  <label for="observedAtInput">Observation Date &amp; Time</label>
+                  <input type="datetime-local" id="observedAtInput" name="observed_at" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="notesInput">Description / Field Notes</label>
+                <textarea id="notesInput" name="notes" rows="4" maxlength="500" placeholder="Describe visible obstructions, corridor access notes, capture altitude, or weather conditions..."></textarea>
+              </div>
+
+              <div class="upload-progress-wrap hidden" id="uploadProgressWrap">
+                <div class="progress-head">
+                  <span>Uploading &amp; validating image...</span>
+                  <span class="mono-text" id="uploadProgressPct">0%</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" id="uploadProgressFill" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="uploadSubmitBtn">
+                  Validate &amp; Submit Imagery
+                </button>
+                <span class="form-footnote">Coordinates are extracted from EXIF when present and are never fabricated.</span>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- 6. AI ASSESSMENT & 9. IMAGE EMBEDDING -->
+    <section class="section section-grey" id="ai-assessment">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <span class="section-code">PHASE 2 &amp; 3 &bull; AUTOMATED DETECTION &amp; VERIFICATION</span>
+            <h2>AI Assessment &amp; Human Verification Workspace</h2>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="recheckAiBtn">Refresh AI Model Status</button>
+        </div>
+
+        <div id="assessmentEmpty" class="panel empty-panel">
+          <p>Select an image from <strong>Comparison &amp; History</strong> or upload a new image above to inspect AI detection readiness and record human verification.</p>
+        </div>
+
+        <div id="assessmentActive" class="hidden">
+          <div class="assessment-grid">
+            <!-- Original vs Annotated Image Comparison -->
+            <div class="panel">
+              <div class="panel-head-row">
+                <h3 class="panel-heading" id="assessHeaderTitle">Selected Imagery</h3>
+                <div class="badge-group">
+                  <span class="tag-outline" id="assessSourceBadge">DRONE</span>
+                  <span class="status-badge-solid bg-blue" id="assessStatusBadge">NEEDS VERIFICATION</span>
+                </div>
+              </div>
+
+              <div class="image-pair-grid">
+                <div class="img-box">
+                  <div class="img-box-label">Original Submitted Image</div>
+                  <div class="img-frame">
+                    <img id="assessOriginalImg" alt="Original disaster image" />
+                  </div>
+                </div>
+                <div class="img-box">
+                  <div class="img-box-label">AI Annotated Output (Phase 2)</div>
+                  <div class="img-frame annotated-placeholder">
+                    <img id="assessAnnotatedBg" class="muted-preview" alt="" />
+                    <div class="unconfigured-notice">
+                      <span class="notice-tag">AI MODEL NOT CONFIGURED</span>
+                      <strong>No Automated Detections Available</strong>
+                      <p id="assessAiMsg">Trained model weights are not installed. ResQAI does not generate fabricated bounding boxes.</p>
+                      <code id="assessWeightsPath"></code>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Structured Assessment Separation: AI Output vs Human Verification -->
+            <div class="panel">
+              <h3 class="panel-heading">Assessment Summary</h3>
+              <table class="kv-table">
+                <tbody>
+                  <tr>
+                    <th>AI Detected Obstruction</th>
+                    <td id="kvAiCategory">None (AI model not configured)</td>
+                  </tr>
+                  <tr>
+                    <th>AI Confidence Score</th>
+                    <td id="kvAiConfidence">N/A (weights unavailable)</td>
+                  </tr>
+                  <tr>
+                    <th>Current Road Condition</th>
+                    <td id="kvRoadCondition">NEEDS VERIFICATION</td>
+                  </tr>
+                  <tr>
+                    <th>Geographic Reference</th>
+                    <td id="kvGeoRef">Not provided</td>
+                  </tr>
+                  <tr>
+                    <th>Verification Status</th>
+                    <td id="kvVerificationStatus">Pending Human Review</td>
+                  </tr>
+                  <tr>
+                    <th>Assessment Notes</th>
+                    <td id="kvAssessmentNotes">-</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <!-- Human-Verified Assessment Form (clearly separated from AI detections) -->
+              <form id="humanVerifyForm" class="human-verify-box">
+                <div class="verify-box-head">
+                  <strong>Human Operator Verification</strong>
+                  <span>Separated from AI-generated detections</span>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="verifyStatusSelect">Verified Road Condition</label>
+                    <select id="verifyStatusSelect" required>
+                      <option value="NEEDS VERIFICATION">NEEDS VERIFICATION</option>
+                      <option value="PASSABLE">PASSABLE</option>
+                      <option value="PARTIALLY BLOCKED">PARTIALLY BLOCKED</option>
+                      <option value="BLOCKED">BLOCKED</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="verifyObstructionInput">Observed Obstruction</label>
+                    <input type="text" id="verifyObstructionInput" maxlength="100" placeholder="e.g., Fallen tree, floodwater, none" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="verifyOperatorInput">Verified By</label>
+                    <input type="text" id="verifyOperatorInput" maxlength="80" placeholder="Operator / Team ID" />
+                  </div>
+                  <div class="form-group">
+                    <label for="verifyDetailsInput">Verification Remarks</label>
+                    <input type="text" id="verifyDetailsInput" maxlength="500" placeholder="Field confirmation details" />
+                  </div>
+                </div>
+                <div class="verify-actions">
+                  <button type="submit" class="btn btn-navy btn-sm">Save Human Verification</button>
+                  <button type="button" class="btn btn-outline btn-sm hidden" id="assessPinMapBtn">Pin Coordinates on Map</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- 9. IMAGE EMBEDDING / VISUAL SIMILARITY -->
+        <div class="panel similarity-panel" id="image-embedding">
+          <div class="panel-head-row">
+            <div>
+              <span class="section-code">VISUAL SIMILARITY &bull; LOCAL OPEN-SOURCE EMBEDDING</span>
+              <h3 class="panel-heading">Reference Scene Comparison</h3>
+            </div>
+            <span class="tag-outline" id="embeddingModelBadge">Model Not Configured</span>
+          </div>
+          <p class="disclaimer-line">
+            Visual similarity compares scene embeddings against reference incident imagery and <strong>does not constitute confirmed road obstruction detection</strong>.
+          </p>
+          <div class="similarity-grid">
+            <div class="sim-card">
+              <span class="sim-label">Uploaded Image</span>
+              <div class="sim-frame" id="simUploadedBox">
+                <img id="simUploadedImg" class="hidden" alt="Uploaded imagery for similarity" />
+                <span class="sim-empty" id="simUploadedEmpty">Select an upload</span>
+              </div>
+            </div>
+            <div class="sim-card">
+              <span class="sim-label">Reference Image</span>
+              <div class="sim-frame">
+                <span class="sim-empty" id="simReferenceEmpty">No reference match available (embedding model unconfigured)</span>
+              </div>
+            </div>
+            <div class="sim-meta">
+              <table class="kv-table">
+                <tbody>
+                  <tr>
+                    <th>Similarity Score</th>
+                    <td id="simScoreVal">N/A</td>
+                  </tr>
+                  <tr>
+                    <th>Incident Category</th>
+                    <td id="simCategoryVal">Unclassified</td>
+                  </tr>
+                  <tr>
+                    <th>Embedding Model</th>
+                    <td id="simModelName">open-source-clip-vit-b32 (local)</td>
+                  </tr>
+                  <tr>
+                    <th>Model Status</th>
+                    <td id="simModelStatus">Not Configured (awaiting local weights)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMPARISON & UPLOAD HISTORY -->
+    <section class="section section-white" id="comparison-history">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <span class="section-code">IMAGERY ARCHIVE &amp; INSPECTION</span>
+            <h2>Comparison &amp; Upload History</h2>
+          </div>
+          <div class="toolbar-controls">
+            <div class="btn-group" id="compareModeSwitch">
+              <button type="button" class="tab-btn active" data-compare-mode="side-by-side">Side-by-Side</button>
+              <button type="button" class="tab-btn" data-compare-mode="slider">Split Slider</button>
+            </div>
+            <div class="btn-group" id="historyFilterPills">
+              <button type="button" class="tab-btn active" data-filter="">All</button>
+              <button type="button" class="tab-btn" data-filter="drone">Drone</button>
+              <button type="button" class="tab-btn" data-filter="satellite">Satellite</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="compare-history-grid">
+          <!-- Comparison Viewer -->
+          <div class="panel">
+            <div id="compareEmpty" class="empty-inline">
+              Select an entry from Upload History to compare original imagery against the Phase 2 analysis layer.
+            </div>
+            <div id="compareActive" class="hidden">
+              <div class="panel-head-row">
+                <strong id="compareFilename">-</strong>
+                <span class="mono-text" id="compareMetaLine">-</span>
+              </div>
+
+              <div class="compare-side-by-side" id="compareSideBySide">
+                <div class="img-box">
+                  <div class="img-box-label">Original Validated Image</div>
+                  <div class="img-frame">
+                    <img id="compareOriginalImg" alt="Original uploaded image" />
+                  </div>
+                </div>
+                <div class="img-box">
+                  <div class="img-box-label">Phase 2 AI Overlay</div>
+                  <div class="img-frame annotated-placeholder">
+                    <img id="compareOverlayBg" class="muted-preview" alt="" />
+                    <div class="unconfigured-notice">
+                      <span class="notice-tag">PHASE 2 PENDING</span>
+                      <strong>Weights Unavailable</strong>
+                      <p id="compareOverlayMsg">Awaiting trained YOLO weights.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="compare-slider-wrap hidden" id="compareSliderWrap">
+                <div class="slider-stage">
+                  <div class="slider-layer">
+                    <div class="img-frame annotated-placeholder full-h">
+                      <img id="sliderOverlayBg" class="muted-preview" alt="" />
+                      <div class="unconfigured-notice">
+                        <span class="notice-tag">PHASE 2 PENDING</span>
+                        <strong>AI Overlay Not Configured</strong>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="slider-layer slider-top" id="sliderTopLayer">
+                    <img id="sliderOriginalImg" alt="Original imagery layer" />
+                  </div>
+                  <div class="slider-handle" id="sliderHandle"></div>
+                </div>
+                <input type="range" id="compareRange" min="0" max="100" value="50" class="compare-range" aria-label="Split comparison slider" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Upload History Table/List -->
+          <div class="panel">
+            <div class="panel-head-row">
+              <h3 class="panel-heading">Stored Imagery Records</h3>
+              <span class="mono-text" id="historyCountLabel">0 records</span>
+            </div>
+            <div class="history-list" id="historyList">
+              <div class="history-empty">Loading upload history...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 1: SATELLITE IMAGERY EXPLORER (COPERNICUS SENTINEL-2) -->
+    <section class="section section-grey" id="satellite-explorer">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <span class="section-code">COPERNICUS SENTINEL-2 &bull; PILOT: <span id="satPilotCode">CHENNAI, TAMIL NADU, INDIA</span></span>
+            <h2>Satellite Imagery Explorer</h2>
+          </div>
+          <div class="sat-header-badges">
+            <span class="tag-outline">Source: Copernicus Sentinel-2 (L2A)</span>
+            <span class="tag-outline" id="satPilotBadge">Pilot Location: Chennai, Tamil Nadu</span>
+          </div>
+        </div>
+
+        <div class="panel sat-scope-banner">
+          <div class="sat-scope-copy">
+            <strong>Live STAC Catalogue Discovery (Metadata &amp; Previews Only):</strong>
+            Queries <code>stac.dataspace.copernicus.eu/v1</code> (collection <code id="satCollectionCode">sentinel-2-l2a</code>) for the Chennai Area of Interest
+            (BBox: <code id="satBboxCode">80.05, 12.85, 80.35, 13.25</code>). Imagery is not automatically downloaded locally; flood extent and AI road classification are separate upcoming steps.
+          </div>
+        </div>
+
+        <!-- Live Connection Status Bar -->
+        <div class="panel sat-telemetry-strip" id="satTelemetryStrip">
+          <div class="sat-telem-cell">
+            <span>Catalogue Connection</span>
+            <strong id="satConnStatus"><i class="ind-dot ind-amber"></i> Not Connected</strong>
+          </div>
+          <div class="sat-telem-cell">
+            <span>Last Live Search</span>
+            <strong id="satLastSearchTime">None yet</strong>
+          </div>
+          <div class="sat-telem-cell">
+            <span>Data Source</span>
+            <strong id="satDataSource">Copernicus Data Space STAC API</strong>
+          </div>
+          <div class="sat-telem-cell">
+            <span>Search Status</span>
+            <strong id="satSearchStatus">Ready</strong>
+          </div>
+        </div>
+
+        <!-- Search Controls -->
+        <form id="satSearchForm" class="panel sat-controls-panel" novalidate>
+          <div class="sat-controls-grid">
+            <div class="form-group">
+              <label for="satStartDate">Start Date</label>
+              <input type="date" id="satStartDate" name="start_date" value="" required />
+            </div>
+            <div class="form-group">
+              <label for="satEndDate">End Date</label>
+              <input type="date" id="satEndDate" name="end_date" value="" required />
+            </div>
+            <div class="form-group">
+              <label for="satMaxCloud">Maximum Cloud Cover</label>
+              <select id="satMaxCloud" name="max_cloud_cover">
+                <option value="10">Up to 10%</option>
+                <option value="20">Up to 20%</option>
+                <option value="30" selected>Up to 30% (Default)</option>
+                <option value="50">Up to 50%</option>
+                <option value="80">Up to 80%</option>
+                <option value="100">Up to 100% (All)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="satLimit">Max Results</label>
+              <select id="satLimit" name="limit">
+                <option value="5">5 products</option>
+                <option value="10" selected>10 products</option>
+                <option value="20">20 products</option>
+              </select>
+            </div>
+            <div class="sat-btn-col">
+              <button type="submit" class="btn btn-primary" id="satSearchBtn">Search Live Catalogue</button>
+              <button type="button" class="btn btn-outline btn-sm" id="satSavedBtn">Load Saved Results</button>
+            </div>
+          </div>
+
+          <!-- Loading & Status Row -->
+          <div class="sat-status-bar">
+            <div class="sat-loading hidden" id="satLoadingIndicator">
+              <span class="spinner" aria-hidden="true"></span>
+              <span>Making live POST request to stac.dataspace.copernicus.eu/v1/search...</span>
+            </div>
+            <div class="sat-result-summary" id="satResultSummary">
+              <span class="status-badge-solid bg-amber hidden" id="satCacheBadge">CACHED RESULTS</span>
+              <strong id="satResultsCount">0</strong> product(s) shown &bull; <span id="satStatusMessage">Click "Search Live Catalogue" to query Copernicus Data Space STAC API.</span>
+            </div>
+          </div>
+        </form>
+
+        <!-- Error Box -->
+        <div id="satErrorBox" class="alert-banner error hidden" role="alert">
+          <div class="alert-body">
+            <strong>Copernicus STAC API Error:</strong>
+            <span id="satErrorMsg"></span>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="satErrorLoadSavedBtn">Load Saved Results</button>
+        </div>
+
+        <!-- Empty State -->
+        <div id="satEmptyState" class="panel empty-panel hidden">
+          <p id="satEmptyText">No Sentinel-2 imagery found for the selected area and dates.</p>
+        </div>
+
+        <!-- Results Table / Cards -->
+        <div id="satResultsWrap" class="sat-results-grid hidden"></div>
+
+        <!-- Detailed Metadata Inspector -->
+        <div id="satMetadataPanel" class="panel sat-metadata-panel hidden">
+          <div class="panel-head-row">
+            <div>
+              <span class="section-code">STAC ITEM METADATA</span>
+              <h3 class="panel-heading" id="satMetaTitle">Product Metadata</h3>
+            </div>
+            <div class="sat-meta-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="satPlotFootprintBtn">Plot Footprint on Map</button>
+              <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-navy btn-sm hidden" id="satMetaExternalLink">Open STAC JSON</a>
+              <button type="button" class="btn btn-outline btn-sm" id="satCloseMetaBtn">Close</button>
+            </div>
+          </div>
+
+          <div class="sat-meta-layout">
+            <div class="sat-meta-preview">
+              <div class="img-box-label">STAC Thumbnail Preview</div>
+              <div class="sat-meta-thumb-box" id="satMetaThumbBox">
+                <img id="satMetaThumbImg" class="hidden" alt="Sentinel-2 STAC preview" />
+                <span class="sim-empty" id="satMetaThumbEmpty">Preview asset unavailable for this item.</span>
+              </div>
+              <p class="sat-access-note" id="satMetaAccessNote"></p>
+            </div>
+
+            <div>
+              <table class="kv-table">
+                <tbody>
+                  <tr><th>Product ID</th><td id="satMetaId">-</td></tr>
+                  <tr><th>Product Title</th><td id="satMetaProductTitle">-</td></tr>
+                  <tr><th>Satellite Platform</th><td id="satMetaPlatform">-</td></tr>
+                  <tr><th>Acquisition Date &amp; Time</th><td id="satMetaDatetime">-</td></tr>
+                  <tr><th>Catalogue Retrieved At</th><td id="satMetaRetrievedAt">-</td></tr>
+                  <tr><th>Cloud Cover</th><td id="satMetaCloud">-</td></tr>
+                  <tr><th>Preview Assets</th><td id="satMetaPreviewAssets">-</td></tr>
+                  <tr><th>Bounding Box (W, S, E, N)</th><td id="satMetaBbox">-</td></tr>
+                  <tr><th>Geographic Footprint</th><td id="satMetaFootprint">-</td></tr>
+                  <tr><th>Metadata Link</th><td id="satMetaSelfUrl">-</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="sat-assets-block">
+            <h4>Available STAC Image &amp; Metadata Assets (<span id="satAssetCount">0</span>)</h4>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Asset Key</th>
+                    <th>Title</th>
+                    <th>Media Type</th>
+                    <th>Roles</th>
+                    <th>Reference / URI</th>
+                  </tr>
+                </thead>
+                <tbody id="satAssetsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. GEOSPATIAL DISASTER MAP & 8. NAVIC / GNSS -->
+    <section class="section section-white" id="disaster-map">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <span class="section-code">PHASE 4 &bull; GIS WORKSPACE</span>
+            <h2>Geospatial Disaster Map (Leaflet + OpenStreetMap)</h2>
+          </div>
+          <div class="map-header-right">
+            <span class="map-pin-banner hidden" id="mapPinBanner">
+              Click on map to georeference: <strong id="pinTargetName"></strong>
+              <button type="button" class="btn-text-link" id="cancelPinBtn">Cancel</button>
+            </span>
+            <span class="mono-text" id="mapFeatureCount">0 georeferenced locations</span>
+          </div>
+        </div>
+
+        <div class="panel map-panel">
+          <div class="map-toolbar">
+            <div class="map-legend">
+              <span><i class="leg-dot bg-green"></i> Passable</span>
+              <span><i class="leg-dot bg-amber"></i> Partially Blocked</span>
+              <span><i class="leg-dot bg-red"></i> Blocked</span>
+              <span><i class="leg-dot bg-blue"></i> Needs Verification</span>
+              <span><i class="leg-dot bg-navy"></i> Drone / Satellite Point</span>
+            </div>
+            <div class="map-layer-note">Only verified EXIF GPS or user-provided coordinates are plotted.</div>
+          </div>
+          <div id="mapContainer" class="gis-map-canvas" aria-label="Interactive GIS disaster map"></div>
+        </div>
+
+        <!-- 8. NAVIC / GNSS STATUS -->
+        <div class="panel gnss-panel" id="navic-gnss">
+          <div class="panel-head-row">
+            <div>
+              <span class="section-code">POSITIONING &amp; TELEMETRY</span>
+              <h3 class="panel-heading">NavIC / GNSS Receiver Status</h3>
+            </div>
+            <div class="gnss-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="checkGnssBtn">Query Device Location</button>
+              <button type="button" class="btn btn-navy btn-sm hidden" id="applyGnssToFormBtn">Use Coordinates in Upload Form</button>
+            </div>
+          </div>
+
+          <div class="gnss-grid">
+            <div class="gnss-cell">
+              <span>Device Connection Status</span>
+              <strong id="gnssConnectionStatus">Standby (Not Queried)</strong>
+            </div>
+            <div class="gnss-cell">
+              <span>Latitude / Longitude</span>
+              <strong id="gnssCoordsValue">Unavailable</strong>
+            </div>
+            <div class="gnss-cell">
+              <span>Position Accuracy</span>
+              <strong id="gnssAccuracyValue">Unavailable</strong>
+            </div>
+            <div class="gnss-cell">
+              <span>GNSS Source</span>
+              <strong id="gnssSourceInfo">Standard Browser Geolocation API</strong>
+            </div>
+            <div class="gnss-cell gnss-cell-wide">
+              <span>NavIC Verification Status</span>
+              <strong id="navicVerifyStatus">Unverified &mdash; Hardware NavIC/IRNSS NMEA receiver not detected via browser</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. ROUTE PLANNING & SYSTEM STATUS / DEVELOPMENT PROGRESS -->
+    <section class="section section-grey" id="route-planning">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <span class="section-code">PHASE 5 &bull; EMERGENCY DISPATCH</span>
+            <h2>Emergency Route Planning (NetworkX)</h2>
+          </div>
+          <span class="tag-outline" id="routeReadinessBadge">Awaiting Road Network</span>
+        </div>
+
+        <div class="panel route-panel">
+          <div class="route-grid">
+            <div>
+              <h3 class="panel-heading">Corridor Routing Rules</h3>
+              <p class="route-desc">
+                Emergency dispatch routing excludes verified <strong>BLOCKED</strong> corridors, applies high traversal penalties to <strong>PARTIALLY BLOCKED</strong> roads, and flags <strong>NEEDS VERIFICATION</strong> segments for human review prior to dispatch.
+              </p>
+              <div class="route-rules-grid">
+                <div class="rule-item"><span class="status-badge-solid bg-green">PASSABLE</span> Normal dispatch priority</div>
+                <div class="rule-item"><span class="status-badge-solid bg-amber">PARTIALLY BLOCKED</span> 3&times; impedance + caution</div>
+                <div class="rule-item"><span class="status-badge-solid bg-red">BLOCKED</span> Excluded from routing graph</div>
+                <div class="rule-item"><span class="status-badge-solid bg-blue">NEEDS VERIFICATION</span> Requires operator sign-off</div>
+              </div>
+            </div>
+            <div class="route-status-box">
+              <table class="kv-table">
+                <tbody>
+                  <tr>
+                    <th>NetworkX Engine</th>
+                    <td id="nxEngineStatus">Checking...</td>
+                  </tr>
+                  <tr>
+                    <th>Road Network Graph</th>
+                    <td id="nxGraphStatus">Not loaded (awaiting GIS road network dataset)</td>
+                  </tr>
+                  <tr>
+                    <th>Active Blockage Exclusions</th>
+                    <td id="nxBlockedCount">0 verified blockage(s)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SYSTEM STATUS & DEVELOPMENT PROGRESS -->
+    <section class="section section-white" id="system-status">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <span class="section-code">PLATFORM READINESS &amp; ROADMAP</span>
+            <h2>Development Progress &amp; System Diagnostics</h2>
+          </div>
+          <span class="section-meta-note">Honest runtime status reported by `/api/system/status`</span>
+        </div>
+
+        <!-- Five Implementation Phases -->
+        <div class="panel">
+          <h3 class="panel-heading">Implementation Phases (P1–P5)</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Phase</th>
+                  <th>Module</th>
+                  <th>Current Status</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>P1</strong></td>
+                  <td>Imagery Ingestion &amp; Validation</td>
+                  <td><span class="status-badge-solid bg-green">OPERATIONAL</span></td>
+                  <td>Drone &amp; satellite upload, Pillow format/size checks, EXIF GPS extraction, SQLite archive.</td>
+                </tr>
+                <tr>
+                  <td><strong>P2</strong></td>
+                  <td>AI Image Detection</td>
+                  <td><span class="status-badge-solid bg-amber" id="p2Badge">WEIGHTS PENDING</span></td>
+                  <td>Separate Drone &amp; Satellite YOLO + OpenCV pipelines wired; awaiting trained weights.</td>
+                </tr>
+                <tr>
+                  <td><strong>P3</strong></td>
+                  <td>Road Classification</td>
+                  <td><span class="status-badge-solid bg-blue">HUMAN REVIEW READY</span></td>
+                  <td>Supports PASSABLE, PARTIALLY BLOCKED, BLOCKED, NEEDS VERIFICATION; AI inference pending.</td>
+                </tr>
+                <tr>
+                  <td><strong>P4</strong></td>
+                  <td>Geospatial Mapping</td>
+                  <td><span class="status-badge-solid bg-green">OPERATIONAL</span></td>
+                  <td>Leaflet + OpenStreetMap light GIS layers, EXIF/pinned coordinate plotting &amp; legend.</td>
+                </tr>
+                <tr>
+                  <td><strong>P5</strong></td>
+                  <td>Emergency Route Planning</td>
+                  <td><span class="status-badge-solid bg-blue" id="p5Badge">NETWORK PENDING</span></td>
+                  <td>NetworkX shortest-path avoidance logic prepared; awaiting road network graph dataset.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Model Configurations & Libraries -->
+        <div class="diag-grid">
+          <div class="panel">
+            <div class="panel-head-row">
+              <h3 class="panel-heading" id="droneModelTitle">Drone UAV Close-Range Detector</h3>
+              <span class="tag-outline" id="droneModelState">Weights Pending</span>
+            </div>
+            <table class="kv-table">
+              <tbody>
+                <tr><th>Architecture</th><td id="droneArch">Loading from backend...</td></tr>
+                <tr><th>Input Size</th><td id="droneInputSize">1280 px</td></tr>
+                <tr><th>Classes</th><td id="droneClasses">Loading from backend...</td></tr>
+                <tr><th>Weights Path</th><td><code id="droneWeightsPath">models_weights/drone_obstruction_yolo.pt</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head-row">
+              <h3 class="panel-heading" id="satModelTitle">Satellite Overhead Corridor Detector</h3>
+              <span class="tag-outline" id="satModelState">Weights Pending</span>
+            </div>
+            <table class="kv-table">
+              <tbody>
+                <tr><th>Architecture</th><td id="satArch">Loading from backend...</td></tr>
+                <tr><th>Tile Size</th><td id="satInputSize">1024 px</td></tr>
+                <tr><th>Classes</th><td id="satClasses">Loading from backend...</td></tr>
+                <tr><th>Weights Path</th><td><code id="satWeightsPath">models_weights/satellite_corridor_yolo.pt</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="portal-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>ResQAI</strong> &mdash; Proposed Disaster Assessment &amp; Corridor Intelligence Platform
+      </div>
+      <div class="footer-note">
+        Demonstration prototype &bull; Flask, Pillow, SQLite, Leaflet + OpenStreetMap, NetworkX
+      </div>
+    </div>
+  </footer>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="/static/js/map.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

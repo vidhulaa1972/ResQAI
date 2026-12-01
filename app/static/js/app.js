@@ -675,22 +675,75 @@
   }
 
   async function fetchSystemStatus() {
-    const res = await fetch("/api/system/status");
-    if (!res.ok) return;
-    const status = await res.json();
+    try {
+      const res = await fetch("/api/system/status", { cache: "no-store" });
+      if (!res.ok) return;
+      const status = await res.json();
 
-    const droneReady = Boolean(status.models?.drone?.weights_available);
-    const satReady = Boolean(status.models?.satellite?.weights_available);
-    const nxAvailable = Boolean(status.routing?.networkx_available);
-    const embedReady = Boolean(status.embedding?.configured);
+      const droneModel = status.models?.drone || {};
+      const satModel = status.models?.satellite || {};
+      const droneReady = Boolean(droneModel.weights_available);
+      const satReady = Boolean(satModel.weights_available);
+      const nxAvailable = Boolean(status.routing?.networkx_available);
+      const embedReady = Boolean(status.embedding?.configured);
 
-    $("droneModelState").textContent = droneReady ? "Weights Loaded" : "Weights Pending";
-    $("satModelState").textContent = satReady ? "Weights Loaded" : "Weights Pending";
-    $("nxEngineStatus").textContent = nxAvailable ? "NetworkX Installed & Ready" : "NetworkX Not Installed";
-    $("embeddingModelBadge").textContent = embedReady ? "Ready" : "Model Not Configured";
-    $("simModelStatus").textContent = embedReady
-      ? "Local embedding model active"
-      : `Not Configured (${status.embedding?.weights_path || "awaiting weights"})`;
+      if ($("droneModelTitle") && droneModel.display_name) $("droneModelTitle").textContent = droneModel.display_name;
+      if ($("droneArch") && droneModel.architecture) $("droneArch").textContent = droneModel.architecture;
+      if ($("droneInputSize") && droneModel.input_size) $("droneInputSize").textContent = `${droneModel.input_size} px`;
+      if ($("droneClasses") && Array.isArray(droneModel.target_classes)) $("droneClasses").textContent = droneModel.target_classes.join(", ");
+      if ($("droneWeightsPath") && droneModel.weights_path) $("droneWeightsPath").textContent = droneModel.weights_path;
+
+      if ($("satModelTitle") && satModel.display_name) $("satModelTitle").textContent = satModel.display_name;
+      if ($("satArch") && satModel.architecture) $("satArch").textContent = satModel.architecture;
+      if ($("satInputSize") && satModel.input_size) $("satInputSize").textContent = `${satModel.input_size} px`;
+      if ($("satClasses") && Array.isArray(satModel.target_classes)) $("satClasses").textContent = satModel.target_classes.join(", ");
+      if ($("satWeightsPath") && satModel.weights_path) $("satWeightsPath").textContent = satModel.weights_path;
+
+      if ($("simModelName") && status.embedding?.model_name) {
+        $("simModelName").textContent = status.embedding.model_name;
+      }
+      if ($("maxUploadMbVal") && status.limits?.max_file_size_mb) {
+        $("maxUploadMbVal").textContent = String(status.limits.max_file_size_mb);
+      }
+
+      if (status.satellite_defaults) {
+        const sd = status.satellite_defaults;
+        if ($("satPilotCode") && sd.pilot_location) $("satPilotCode").textContent = sd.pilot_location.toUpperCase();
+        if ($("satCollectionCode") && sd.collection) $("satCollectionCode").textContent = sd.collection;
+        if ($("satBboxCode") && Array.isArray(sd.bbox)) $("satBboxCode").textContent = sd.bbox.join(", ");
+        if ($("satStartDate") && !$("satStartDate").value && sd.start_date) $("satStartDate").value = sd.start_date;
+        if ($("satEndDate") && !$("satEndDate").value && sd.end_date) $("satEndDate").value = sd.end_date;
+      }
+
+      $("droneModelState").textContent = droneReady ? "Weights Loaded" : "Weights Pending";
+      $("satModelState").textContent = satReady ? "Weights Loaded" : "Weights Pending";
+      $("nxEngineStatus").textContent = nxAvailable ? "NetworkX Installed & Ready" : "NetworkX Not Installed";
+      $("embeddingModelBadge").textContent = embedReady ? "Ready" : "Model Not Configured";
+      $("simModelStatus").textContent = embedReady
+        ? "Local embedding model active"
+        : `Not Configured (${status.embedding?.weights_path || "awaiting weights"})`;
+    } catch (_err) {
+      // Leave clean defaults if backend is temporarily unreachable
+    }
+  }
+
+  async function fetchConnectionStatus() {
+    const badge = $("headerSystemBadge");
+    if (!badge) return;
+    try {
+      const res = await fetch("/api/connection-status", { cache: "no-store" });
+      if (!res.ok) {
+        badge.innerHTML = `<span class="ind-dot ind-red"></span><span>Backend Error (${res.status})</span>`;
+        return;
+      }
+      const data = await res.json();
+      const dbOk = Boolean(data.database?.connected);
+      badge.innerHTML = dbOk
+        ? `<span class="ind-dot ind-green"></span><span>Backend Connected</span>`
+        : `<span class="ind-dot ind-amber"></span><span>Backend Degraded</span>`;
+    } catch (_err) {
+      badge.innerHTML = `<span class="ind-dot ind-red"></span><span>Backend Unreachable</span>`;
+    }
   }
 
   async function handleMapPin(uploadId, lat, lng) {
@@ -1050,6 +1103,15 @@
     const form = $("satSearchForm");
     if (!form) return;
 
+    const today = new Date();
+    const past = new Date(today.getTime() - 30 * 86400 * 1000);
+    if ($("satEndDate") && !$("satEndDate").value) {
+      $("satEndDate").value = today.toISOString().slice(0, 10);
+    }
+    if ($("satStartDate") && !$("satStartDate").value) {
+      $("satStartDate").value = past.toISOString().slice(0, 10);
+    }
+
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       await runSatelliteSearch();
@@ -1073,6 +1135,7 @@
       fetchUploads(selectId),
       fetchMapFeatures(),
       fetchSystemStatus(),
+      fetchConnectionStatus(),
     ]);
   }
 

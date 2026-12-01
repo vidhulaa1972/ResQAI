@@ -228,7 +228,7 @@
             <span class="section-code">PHASE 1 &bull; IMAGERY SUBMISSION</span>
             <h2>Post-Disaster Imagery Ingestion</h2>
           </div>
-          <span class="section-meta-note">Accepted formats: JPG, JPEG, PNG, WEBP, TIFF &bull; Max {{ max_upload_mb }} MB</span>
+          <span class="section-meta-note" id="ingestLimitNote">Accepted formats: JPG, JPEG, PNG, WEBP, TIFF &bull; Max <span id="maxUploadMbVal">{{ max_upload_mb }}</span> MB</span>
         </div>
 
         <form id="uploadForm" class="panel form-panel" novalidate>
@@ -614,20 +614,20 @@
       <div class="container">
         <div class="section-heading">
           <div>
-            <span class="section-code">COPERNICUS SENTINEL-2 &bull; PILOT: {{ satellite_defaults.pilot_location | upper }}</span>
+            <span class="section-code">COPERNICUS SENTINEL-2 &bull; PILOT: <span id="satPilotCode">{{ satellite_defaults.pilot_location | upper }}</span></span>
             <h2>Satellite Imagery Explorer</h2>
           </div>
           <div class="sat-header-badges">
             <span class="tag-outline">Source: Copernicus Sentinel-2 (L2A)</span>
-            <span class="tag-outline">Pilot Location: Chennai, Tamil Nadu</span>
+            <span class="tag-outline" id="satPilotBadge">Pilot Location: Chennai, Tamil Nadu</span>
           </div>
         </div>
 
         <div class="panel sat-scope-banner">
           <div class="sat-scope-copy">
             <strong>Live STAC Catalogue Discovery (Metadata &amp; Previews Only):</strong>
-            Queries <code>stac.dataspace.copernicus.eu/v1</code> (collection <code>{{ satellite_defaults.collection }}</code>) for the Chennai Area of Interest
-            (BBox: <code>{{ satellite_defaults.bbox | join(', ') }}</code>). Imagery is not automatically downloaded locally; flood extent and AI road classification are separate upcoming steps.
+            Queries <code>stac.dataspace.copernicus.eu/v1</code> (collection <code id="satCollectionCode">{{ satellite_defaults.collection }}</code>) for the Chennai Area of Interest
+            (BBox: <code id="satBboxCode">{{ satellite_defaults.bbox | join(', ') }}</code>). Imagery is not automatically downloaded locally; flood extent and AI road classification are separate upcoming steps.
           </div>
         </div>
 
@@ -962,30 +962,30 @@
         <div class="diag-grid">
           <div class="panel">
             <div class="panel-head-row">
-              <h3 class="panel-heading">{{ system_status.models.drone.display_name }}</h3>
+              <h3 class="panel-heading" id="droneModelTitle">{{ system_status.models.drone.display_name }}</h3>
               <span class="tag-outline" id="droneModelState">Weights Pending</span>
             </div>
             <table class="kv-table">
               <tbody>
-                <tr><th>Architecture</th><td>{{ system_status.models.drone.architecture }}</td></tr>
-                <tr><th>Input Size</th><td>{{ system_status.models.drone.input_size }} px</td></tr>
-                <tr><th>Classes</th><td>{{ system_status.models.drone.target_classes | join(', ') }}</td></tr>
-                <tr><th>Weights Path</th><td><code>{{ system_status.models.drone.weights_path }}</code></td></tr>
+                <tr><th>Architecture</th><td id="droneArch">{{ system_status.models.drone.architecture }}</td></tr>
+                <tr><th>Input Size</th><td id="droneInputSize">{{ system_status.models.drone.input_size }} px</td></tr>
+                <tr><th>Classes</th><td id="droneClasses">{{ system_status.models.drone.target_classes | join(', ') }}</td></tr>
+                <tr><th>Weights Path</th><td><code id="droneWeightsPath">{{ system_status.models.drone.weights_path }}</code></td></tr>
               </tbody>
             </table>
           </div>
 
           <div class="panel">
             <div class="panel-head-row">
-              <h3 class="panel-heading">{{ system_status.models.satellite.display_name }}</h3>
+              <h3 class="panel-heading" id="satModelTitle">{{ system_status.models.satellite.display_name }}</h3>
               <span class="tag-outline" id="satModelState">Weights Pending</span>
             </div>
             <table class="kv-table">
               <tbody>
-                <tr><th>Architecture</th><td>{{ system_status.models.satellite.architecture }}</td></tr>
-                <tr><th>Tile Size</th><td>{{ system_status.models.satellite.input_size }} px</td></tr>
-                <tr><th>Classes</th><td>{{ system_status.models.satellite.target_classes | join(', ') }}</td></tr>
-                <tr><th>Weights Path</th><td><code>{{ system_status.models.satellite.weights_path }}</code></td></tr>
+                <tr><th>Architecture</th><td id="satArch">{{ system_status.models.satellite.architecture }}</td></tr>
+                <tr><th>Tile Size</th><td id="satInputSize">{{ system_status.models.satellite.input_size }} px</td></tr>
+                <tr><th>Classes</th><td id="satClasses">{{ system_status.models.satellite.target_classes | join(', ') }}</td></tr>
+                <tr><th>Weights Path</th><td><code id="satWeightsPath">{{ system_status.models.satellite.weights_path }}</code></td></tr>
               </tbody>
             </table>
           </div>

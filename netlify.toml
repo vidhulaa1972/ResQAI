@@ -1,0 +1,33 @@
+[build]
+  command = "python3 scripts/build_static_frontend.py"
+  publish = "dist"
+
+[build.environment]
+  PYTHON_VERSION = "3.11"
+
+[context.deploy-preview]
+  command = "python3 scripts/build_static_frontend.py"
+
+[context.branch-deploy]
+  command = "python3 scripts/build_static_frontend.py"
+
+[[edge_functions]]
+  path = "/api/*"
+  function = "api-proxy"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-store"
+
+[[headers]]
+  for = "/static/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
