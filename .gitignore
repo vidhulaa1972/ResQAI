@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+
+# Local data & uploaded imagery
+instance/*.db
+instance/*.sqlite3
+uploads/drone/*
+uploads/satellite/*
+uploads/previews/*
+!uploads/drone/.gitkeep
+!uploads/satellite/.gitkeep
+
+# Trained model weights (Phase 2+)
+models_weights/*.pt
+models_weights/*.onnx
+
+# OS
+.DS_Store
